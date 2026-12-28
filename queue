@@ -1,0 +1,55 @@
+#!/bin/bash
+# 只给默认交互菜单复用会话。命令行操作仍在当前终端执行。
+set -eu
+cd -- "$(dirname -- "$0")"
+if [[ $# -eq 1 && $1 == --init ]]; then
+    if [[ ! -x .venv/bin/python ]]; then
+        python_bin=${PYTHON:-python3}
+        if ! "$python_bin" -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+            echo '需要 Python 3.10+，也可以用 PYTHON=python3.12 ./queue --init 指定解释器。' >&2
+            exit 1
+        fi
+        "$python_bin" -m venv .venv
+    fi
+    .venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt
+    exec .venv/bin/python -B src/init_queue.py
+fi
+if [[ $# -eq 0 ]]; then set -- --menu; fi
+if [[ $# -eq 1 && $1 == --tmux-pane ]]; then
+    set -- --menu
+elif [[ $# -eq 1 && $1 == --menu && -t 0 && -t 1 && $(uname -s) == Darwin ]]; then
+    # Finder 启动的窗口不一定继承 Homebrew 的 PATH。
+    tmux_bin=$(command -v tmux || true)
+    if [[ -z "$tmux_bin" ]]; then
+        for bin in /opt/homebrew/bin/tmux /usr/local/bin/tmux; do
+            if [[ -x "$bin" ]]; then tmux_bin=$bin; break; fi
+        done
+    fi
+    if [[ -n "$tmux_bin" ]]; then
+        session=training-queue-$(printf %s "$PWD" | cksum | cut -d" " -f1)
+        pane=(-s "$session" -c "$PWD" /bin/bash "$PWD/queue" --tmux-pane)
+        if [[ -n "${TMUX:-}" ]]; then
+            # 从已有 tmux 窗口启动时切换客户端，避免嵌套或启动两份队列。
+            if ! "$tmux_bin" has-session -t "=$session" 2>/dev/null; then
+                "$tmux_bin" new-session -d "${pane[@]}"
+            fi
+            exec "$tmux_bin" switch-client -t "=$session"
+        fi
+        exec "$tmux_bin" new-session -A "${pane[@]}"
+    fi
+    echo '找不到 tmux，使用当前终端。请保留窗口。' >&2
+fi
+
+for candidate in "$PWD/.venv/bin/python" "${PYTHON:-python3}" python3.12 /opt/homebrew/bin/python3 /usr/local/bin/python3; do
+    if "$candidate" -B -c 'import sys, httpx, dotenv; sys.exit(sys.version_info < (3,10))' 2>/dev/null; then
+        command_line=("$candidate" -B src/training_watch.py "$@")
+        if [[ -x /usr/bin/caffeinate ]]; then
+            case "$1" in
+                --menu|--outputs|--submit) exec /usr/bin/caffeinate -i "${command_line[@]}" ;;
+            esac
+        fi
+        exec "${command_line[@]}"
+    fi
+done
+echo '需要 Python 3.10+ 和项目依赖。请先在仓库根目录运行 ./queue --init。' >&2
+exit 1

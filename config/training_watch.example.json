@@ -1,0 +1,66 @@
+{
+  "learning_url": "",
+  "auth_url": "",
+  "username": "",
+  "max_active": 2,
+  "poll_seconds": 15,
+  "cos": {
+    "ssh_host": "",
+    "config_dir": "",
+    "internal": false
+  },
+  "defaults": {
+    "resource_group_id": "REPLACE_RESOURCE_GROUP",
+    "training_mode": "DDP",
+    "nodes": 1,
+    "cpu": 4,
+    "memory_gb": 16,
+    "gpu": 1,
+    "gpu_type": "REPLACE_GPU_TYPE",
+    "image_kind": "preset",
+    "framework": "PYTORCH",
+    "framework_environment": "REPLACE_FRAMEWORK_ENVIRONMENT",
+    "preset_image_id": "REPLACE_IMAGE_ID",
+    "image_url": "REPLACE_IMAGE_URL",
+    "image_type": "PRE_SET",
+    "mounts": [
+      {
+        "kind": "COS",
+        "usage": "USER_CODE",
+        "bucket": "REPLACE_BUCKET",
+        "region": "REPLACE_REGION",
+        "source_path": "workspace/demo/",
+        "mount_path": "/workspace/code",
+        "read_only": true
+      },
+      {
+        "kind": "COS",
+        "usage": "OUTPUT",
+        "bucket": "REPLACE_BUCKET",
+        "region": "REPLACE_REGION",
+        "source_path": "training-outputs/demo/",
+        "mount_path": "/opt/ml/output",
+        "read_only": false
+      }
+    ],
+    "workspace": {
+      "archive_all": false,
+      "archive_paths": [],
+      "download_paths": []
+    }
+  },
+  "script_mounts": [
+    {
+      "scripts": ["train.sh"],
+      "mount": {
+        "kind": "COS",
+        "usage": "USER_DATA",
+        "bucket": "REPLACE_BUCKET",
+        "region": "REPLACE_REGION",
+        "source_path": "datasets/demo/",
+        "mount_path": "/workspace/data",
+        "read_only": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "待提交": [],
+  "待确认": [
+    {"name": "demo", "command": "@demo.sh"},
+    {"name": "train-example", "command": "@train.sh"}
+  ]
+}
